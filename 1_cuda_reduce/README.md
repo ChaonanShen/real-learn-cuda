@@ -8,6 +8,62 @@ GPU架构是Grid里有多个线程块Block，Block里有多个线程Thread执行
 
 代码里reduce函数就是处理某个block的thread_per_block，代码里是指定了N以及thread_per_block，自动得出需要多少个block来处理
 
-### v1 shared memory版本
+## v0 global memory版本
+cuda是只需要写每个block内的算法就行（每个block内所有threads都会执行这份代码，用threadIdx区分不同threads）
+
+```cpp
+for (unsigned int i=1; i<blockDim.x; i*=2) { // 想象i从1->2->4->...
+    if (tid % (i*2) == 0) {
+        s[tid] += s[tid + i];
+    }
+    __syncthreads();
+}
+```
+
+最核心的这段代码，配合上下图就能理解清楚了（看着复杂，其实很简单，每轮相加的两个数间隔翻倍）
+
+```
+tid        0          2          4          6          8    
+第一轮 s[0]+=s[1] s[2]+=s[3] s[4]+=s[5] s[6]+=s[7] s[8]+=s[9] ...
+第二轮 s[0]+=s[2]            s[4]+=s[6]            s[8]+=s[10] ...
+第三轮 s[0]+=s[4]                                  s[8]+=s[12] ...
+...
+```
+
+![alt text](../images/reduce.png)
+
+## v1 shared memory版本
 
 算法跟最初只用global memory版本差不多，只不过把每个block各自需要的数据搬运到shared memory上，block中每个thread搬运一个
+
+## v2 同一个warp中尽量减少分支运算
+
+GPU的原理中，block内32个线程形成一个线程束warp，同一个warp中所有线程必定执行相同指令
+
+对于分支运算，warp是先让满足条件A的线程先执行（其余暂停），再让满足条件B的线程执行（其余暂停），... => 可见分支运算对性能影响很大
+
+注意分布，0~31 32~63 64~93 ... 分别是一组warp
+
+注意数据加的方法依然是之前那样
+
+但是执行操作的线程不一样了！
+
+之前是（假设block中16个线程）
+```
+第一轮 0 2 4 6 8 10 12 14 线程做
+第二轮 0   4   8    12    线程做
+第三轮 0       8          线程做
+...
+```
+
+这里改成
+```
+第一轮 0 1 2 3 4 5 6 7  线程做
+第二轮 0 1 2 3          线程做
+第三轮 0 1              线程做
+...
+```
+这样的好处是，第一轮中前（后）半线程做的都一样，这样前半那些warp就不会出现divergence
+
+妙哉妙哉！
+
