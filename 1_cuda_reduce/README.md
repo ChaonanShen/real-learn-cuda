@@ -7,3 +7,7 @@ GPU架构是Grid里有多个线程块Block，Block里有多个线程Thread执行
 每个block就是要利用thread_per_block个线程将thread_per_block长的子数组归约成一个数字，并且尽量快
 
 代码里reduce函数就是处理某个block的thread_per_block，代码里是指定了N以及thread_per_block，自动得出需要多少个block来处理
+
+### v1 shared memory版本
+
+算法跟最初只用global memory版本差不多，只不过把每个block各自需要的数据搬运到shared memory上，block中每个thread搬运一个
