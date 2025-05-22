@@ -30,7 +30,7 @@ tid        0          2          4          6          8
 ...
 ```
 
-![alt text](../images/reduce.png)
+![alt text](../images/reduce_v0.png)
 
 ## v1 shared memory版本
 
@@ -75,3 +75,15 @@ GPU的原理中，block内32个线程形成一个线程束warp，同一个warp�
 妙哉妙哉！
 
 这次继续学习，对GPU很多硬件机制理解更深了，于是学起来更顺利了
+
+## v3 尽量减少bank冲突
+
+似乎是不同线程访问同一个bank中的地址会有冲突
+
+![alt text](../images/reduce_v3.png)
+
+注意，绿色下面红橙条里，红色表示进行加法的线程
+
+（其实还是没有那么理解bank conflict）
+
+## v4 

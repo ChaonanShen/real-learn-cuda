@@ -7,6 +7,7 @@ set(REDUCE_VERSIONS
     reduce_v0_global_memory
     reduce_v1_shared_memory
     reduce_v2_no_divergence_branch
+    reduce_v3_no_bank_conflict
     # 继续添加更多版本...
 )
 

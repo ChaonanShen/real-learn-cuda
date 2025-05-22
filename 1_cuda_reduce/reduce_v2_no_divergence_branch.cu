@@ -15,7 +15,7 @@ __global__ void reduce(float *d_input, float *d_output) {
     __syncthreads();
 
 
-    for (unsigned int s=1; s<blockDim.x; s*=2) { // 想象s(stride)从1->2->4->...
+    for (unsigned int s=1; s<blockDim.x; s*=2) { // 配合图片看
         if (tid < blockDim.x / (s*2)) {
             unsigned int index = 2 * s * tid;
             sdata[index] += sdata[index + s];
