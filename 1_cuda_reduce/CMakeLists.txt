@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.28)
-project(test LANGUAGES CXX CUDA)
+project(reduce LANGUAGES CXX CUDA)
 
 
 # 所有 reduce 版本的名字（不带后缀）
