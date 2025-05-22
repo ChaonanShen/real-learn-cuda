@@ -27,18 +27,23 @@ __global__ void reduce(float *d_input, float *d_output) {
     }
 }
 
+bool float_equal(float n1, float n2) {
+    return abs(n1 - n2) < 0.005;
+}
+
 bool check(float *out1, float *out2, int n) {
     for (int i=0; i<n; i++) {
-        if (abs(out1[i] - out2[i]) > 1e-6)
+        if (!float_equal(out1[i], out2[i])) {
+            printf("%d %lf %lf\n", i, out1[i], out2[i]);
             return false;
+        }
     }
     return true;
 }
 
-
 int main() {
     // 数组总长度
-    const int N = 256 * 256; // 似乎GPU被用的很多的时候，不能设置太大？
+    const int N = 1024 * 1024; // 似乎GPU被用的很多的时候，不能设置太大？
     const int block_num = N / THREAD_PER_BLOCK;
     float *input = (float *)malloc(N * sizeof(float));
 
@@ -52,7 +57,7 @@ int main() {
 
     // 初始化input
     for (int i=0; i<N; i++) {
-        input[i] = (float)i;
+        input[i] = 2.0 * (float)drand48() - 1.0;
     }
     
     // d_input也一样初始化（直接复制input）
@@ -78,9 +83,6 @@ int main() {
         printf("the ans is right\n");
     } else {
         printf("the ans is wrong\n");
-        for (int i=0; i<THREAD_PER_BLOCK; i++) { // 不对就打印出正确的归约结果
-            printf("%lf %lf\n", cpu_result[i], gpu_result[i]);
-        }
     }
 
     cudaFree(d_input);
