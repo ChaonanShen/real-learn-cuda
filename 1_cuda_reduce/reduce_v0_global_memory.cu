@@ -13,7 +13,7 @@
 __global__ void reduce(float *d_input, float *d_output) {
     // printf("blockIdx.x=%d threadIdx.x=%d\n", blockIdx.x, threadIdx.x);
     // blockDim.x就是THREAD_PER_BLOCK, gridDim.x就是BLOCK_NUM（但是代码里）
-    float *s = d_input + blockDim.x * blockIdx.x; // 需要传入的是每个block有多少num要处理
+    float *sdata = d_input + blockDim.x * blockIdx.x; // 需要传入的是每个block有多少num要处理
     unsigned int tid = threadIdx.x; // tid就是0~THREAD_PER_BLOCK-1，遍历tid就遍历了整个该block需要处理的子数组
     
     /*
@@ -22,14 +22,15 @@ __global__ void reduce(float *d_input, float *d_output) {
         第二轮i=2  s[0]+=s[2] s[4]+=s[6] ...  
         ...
     */
-    for (unsigned int i=1; i<blockDim.x; i*=2) { // 想象i从1->2->4->...
-        if (tid % (i*2) == 0) {
-            s[tid] += s[tid + i];
+    // s - stride
+    for (unsigned int s=1; s<blockDim.x; s*=2) { // 想象s从1->2->4->...
+        if (tid % (s*2) == 0) {
+            sdata[tid] += sdata[tid + s];
         }
         __syncthreads();
     }
     if (tid == 0) {
-        d_output[blockIdx.x] = s[0];
+        d_output[blockIdx.x] = sdata[0];
     }
 }
 

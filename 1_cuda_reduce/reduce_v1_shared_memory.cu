@@ -12,14 +12,12 @@ __global__ void reduce(float *d_input, float *d_output) {
     unsigned int tid = threadIdx.x; 
     // tid就是0~THREAD_PER_BLOCK-1(每个block内部线程编号)，遍历tid就遍历了整个该block需要处理的子数组
     
-    __shared__ float shared[THREAD_PER_BLOCK]; // block内线程共享的内存
+    __shared__ float sdata[THREAD_PER_BLOCK]; // block内线程共享的内存
 
     float *block_begin = d_input + blockDim.x * blockIdx.x; // block需要处理的那段数据的开头
     // 每个线程搬运一个数据到shared memory
-    shared[tid] = block_begin[tid];
+    sdata[tid] = block_begin[tid];
     __syncthreads();
-
-    float *s = shared;
 
     /*
         这段不要直接想抽象的，从具体的入手 - 就是不断两两相加
@@ -27,14 +25,14 @@ __global__ void reduce(float *d_input, float *d_output) {
         第二轮i=2  s[0]+=s[2] s[4]+=s[6] ...  
         ...
     */
-    for (unsigned int i=1; i<blockDim.x; i*=2) { // 想象i从1->2->4->...
-        if (tid % (i*2) == 0) {
-            s[tid] += s[tid + i];
+    for (unsigned int s=1; s<blockDim.x; s*=2) { // 想象s从1->2->4->...
+        if (tid % (s*2) == 0) {
+            sdata[tid] += sdata[tid + s];
         }
         __syncthreads();
     }
     if (tid == 0) {
-        d_output[blockIdx.x] = s[0];
+        d_output[blockIdx.x] = sdata[0];
     }
 }
 

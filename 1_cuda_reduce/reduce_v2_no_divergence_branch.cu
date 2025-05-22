@@ -8,23 +8,22 @@
 
 __global__ void reduce(float *d_input, float *d_output) {
     unsigned int tid = threadIdx.x;  
-    __shared__ float shared[THREAD_PER_BLOCK]; // block内线程共享的内存
+    __shared__ float sdata[THREAD_PER_BLOCK]; // block内线程共享的内存
 
     float *block_begin = d_input + blockDim.x * blockIdx.x; // block需要处理的那段数据的开头
-    shared[tid] = block_begin[tid];
+    sdata[tid] = block_begin[tid];
     __syncthreads();
 
-    float *s = shared;
 
-    for (unsigned int i=1; i<blockDim.x; i*=2) { // 想象i从1->2->4->...
-        if (tid < blockDim.x / (i*2)) {
-            unsigned int index = 2 * i * tid;
-            s[index] += s[index + i];
+    for (unsigned int s=1; s<blockDim.x; s*=2) { // 想象s(stride)从1->2->4->...
+        if (tid < blockDim.x / (s*2)) {
+            unsigned int index = 2 * s * tid;
+            sdata[index] += sdata[index + s];
         }
         __syncthreads();
     }
     if (tid == 0) {
-        d_output[blockIdx.x] = s[0];
+        d_output[blockIdx.x] = sdata[0];
     }
 }
 
