@@ -9,6 +9,7 @@ set(REDUCE_VERSIONS
     reduce_v2_no_divergence_branch
     reduce_v3_no_bank_conflict
     reduce_v4_add_while_load
+    reduce_v5_unroll_last_warp
     # 继续添加更多版本...
 )
 

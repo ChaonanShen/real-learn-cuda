@@ -87,3 +87,42 @@ GPU的原理中，block内32个线程形成一个线程束warp，同一个warp�
 （其实还是没有那么理解bank conflict）
 
 ## v4 
+
+## v5 unroll last warp
+做线程同步__syncthreads()有开销，在reduce最终只剩下第一个warp进行运算时，就不需要同步了
+
+要注意一个坑点，其实时可以这么写的
+```cpp
+if (tid < 32) {
+    sdata[tid] += sdata[tid + 32];
+    sdata[tid] += sdata[tid + 16];
+    sdata[tid] += sdata[tid + 8];
+    sdata[tid] += sdata[tid + 4];
+    sdata[tid] += sdata[tid + 2];
+    sdata[tid] += sdata[tid + 1];
+}
+```
+但是这样写如果sdata数组不加上volatile，就会被编译优化，变为
+```cpp
+if (tid < 32) {
+    sdata[tid] += sdata[tid + 32] + sdata[tid + 16] 
+                + sdata[tid + 8] + sdata[tid + 4] 
+                + sdata[tid + 2] + sdata[tid + 1];
+}
+```
+这就会影响结果了，因为原本每次执行一行加法后sdata都被变化
+
+避免编译优化的一个办法是直接sdata数组*加上volatile*，但是其实我只需要这段代码中避免被编译优化，所以可以抽象出一个函数，传入的sdata数组是volatile的即可
+
+加上volatile后，编译器会严格限制对该变量的优化，进制访问合并或省略，进制对该变量访问做重新排序
+
+```cpp
+__device__ void warpReduce(volatile float *cache, unsigned int tid) {
+    cache[tid] += cache[tid + 32];
+    cache[tid] += cache[tid + 16];
+    cache[tid] += cache[tid + 8];
+    cache[tid] += cache[tid + 4];
+    cache[tid] += cache[tid + 2];
+    cache[tid] += cache[tid + 1];
+}
+```
