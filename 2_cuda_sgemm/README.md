@@ -25,3 +25,10 @@ https://github.com/xlite-dev/LeetCUDA/blob/main/kernels/sgemm/sgemm.cu
 按照LeetCuda说法，似乎是叫block tiling + k tiling\
 其实整体代码差不多，除了多了一个对k的循环\
 依然是每个block中的thread读入一个行列（只不过分成k份读），依然是每个thread计算一个行列积（只不过分成k段计算）
+
+额外：特意在kernel传入grid参数时n在前m在后，这样blockDim.x threadIdx.x指的是n方向\
+注意threadIdx.x 0~31是一个warp，linear_tid = threadIdx.x + threadIdx.y * blockDim.x\
+这样子读写似乎就满足memory coalescing (TODO: 之后要搞个实验对比下！)\
+tiling最好就是个正方形B\*B，这样一个B\*B个线程就能读取\
+或者sa sb都是同样形状的长方形B\*K，这样B\*K个线程就能读取\
+总归是让block中线程数量大于tile方块大小，这样每个线程往sa sb各自搬运一个数据即可

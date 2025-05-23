@@ -6,6 +6,7 @@ project(gemm LANGUAGES CXX CUDA)
 set(REDUCE_VERSIONS
     gemm_v0_global_memory
     gemm_v1_shared_memory
+    gemm_v2_shared_memory_sliding_window
 )
 
 # 遍历每个版本，生成可执行文件并设置相同编译规则
