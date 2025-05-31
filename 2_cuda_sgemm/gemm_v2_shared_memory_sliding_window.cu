@@ -1,5 +1,9 @@
 #include <cstdio>
 
+inline __device__ __host__ size_t div_ceil(size_t a, size_t b) {
+    return (a + b - 1) / b;
+}
+
 #define A(i, j) a[(i) * n + (j)]
 #define B(i, j) b[(i) * n + (j)]
 
@@ -47,9 +51,11 @@ void cpu_sgemm(float *A_ptr, float *B_ptr, float *C_ptr, const int M, const int 
     }
 }
 
-// 每个thread block计算结果矩阵中BM*BN的小块 - block tiling
+// 每个thread block计算结果矩阵中BLOCK*BLOCK的小块，且就是BLOCK*BLOCK个线程 - block tiling
 template <const int BLOCK>
 __global__ void cuda_sgemm(float *A_ptr, float *B_ptr, float *C_ptr, const int M, const int N, const int K) {
+    // 目前用的V100 shared memory是48KB
+    // 理论使用值是BLOCK*BLOCK*2*4/1024KB => B<=78 
     __shared__ float sa[BLOCK][BLOCK], sb[BLOCK][BLOCK]; // K不能通过参数传入，只能通过模板参数传入 其实K=K_
 
     // 特别注意N方向是threadIdx.x blockDim.x
@@ -60,7 +66,7 @@ __global__ void cuda_sgemm(float *A_ptr, float *B_ptr, float *C_ptr, const int M
     const int m = threadIdx.y + blockDim.y * blockIdx.y;
 
     float sum = 0;
-    for (int bk=0; bk<(K+BLOCK-1)/BLOCK; bk++) {
+    for (int bk=0; bk<div_ceil(K, BLOCK); bk++) {
         // 读入shared memory
         sa[ty][tx] = A_ptr[OFFSET(m, tx+bk*BLOCK, K)];
         sb[ty][tx] = B_ptr[OFFSET(ty+bk*BLOCK, n, N)];
@@ -79,7 +85,7 @@ __global__ void cuda_sgemm(float *A_ptr, float *B_ptr, float *C_ptr, const int M
 int main() {
     const int m = 512;
     const int n = 1024;
-    const int k = 256;
+    const int k = 768;
     const size_t mem_size_A = m * k * sizeof(float);
     const size_t mem_size_B = k * n * sizeof(float);
     const size_t mem_size_C = m * n * sizeof(float);
@@ -105,10 +111,10 @@ int main() {
 
     cpu_sgemm(matrix_A_host, matrix_B_host, matrix_C_host_cpu_calc, m, n, k);
 
-    constexpr int B = 8;
+    constexpr int B = 32; // TODO: 诡异的事情，B到64居然计算就会有问题？？
     dim3 block(B, B);
     // 特意n在前，m在后，这样blockDim.x threadIdx.x指的是n方向，这样读取似乎会有memory coalescing
-    dim3 grid((n + B - 1) / B, (m + B - 1) / B);
+    dim3 grid(div_ceil(n, B), div_ceil(m, B));
     cuda_sgemm<B><<<grid, block>>>(matrix_A_device, matrix_B_device, matrix_C_device, m, n, k);
 
     cudaMemcpy(matrix_C_host_gpu_calc, matrix_C_device, mem_size_C, cudaMemcpyDeviceToHost);

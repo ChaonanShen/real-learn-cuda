@@ -1,5 +1,9 @@
 #include <cstdio>
 
+inline __device__ __host__ size_t div_ceil(size_t a, size_t b) {
+    return (a + b - 1) / b;
+}
+
 #define A(i, j) a[(i) * n + (j)]
 #define B(i, j) b[(i) * n + (j)]
 
@@ -78,8 +82,8 @@ __global__ void cuda_sgemm(float *A_ptr, float *B_ptr, float *C_ptr, const int M
 int main() {
     // 使用太多shared memory会报错！这里只能调小矩阵
     const int m = 512;
-    const int n = 512;
-    const int k = 512;
+    const int n = 1024;
+    const int k = 768;
     const size_t mem_size_A = m * k * sizeof(float);
     const size_t mem_size_B = k * n * sizeof(float);
     const size_t mem_size_C = m * n * sizeof(float);
@@ -107,7 +111,7 @@ int main() {
 
     constexpr int BM = 8, BN = 8;
     dim3 block(BM, BN);
-    dim3 grid((m + BM - 1) / BM, (n + BN - 1) / BN);
+    dim3 grid(div_ceil(m, BM), div_ceil(n, BN));
     cuda_sgemm<BM, BN, k><<<grid, block>>>(matrix_A_device, matrix_B_device, matrix_C_device, m, n, k);
 
     cudaMemcpy(matrix_C_host_gpu_calc, matrix_C_device, mem_size_C, cudaMemcpyDeviceToHost);
